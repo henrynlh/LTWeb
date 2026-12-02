@@ -1,0 +1,8 @@
+WEB-INF/classes/
+*.class
+*.iml
+.idea/
+.git/
+.env
+.env.*
+out/
