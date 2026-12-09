@@ -16,7 +16,7 @@ Hai bài mẫu `ch12sqlGateway` và `ch12email` của Murach, gộp trong một 
 
 Tạo Web Service chạy Docker. Chọn branch `main`, region `Singapore`, Root Directory `Session 10` và Dockerfile Path `./Dockerfile`.
 
-Email List dùng PostgreSQL qua các biến:
+Hai trang dùng cùng PostgreSQL qua các biến:
 
 ```text
 DB_URL=jdbc:postgresql://<INTERNAL_HOST>:5432/<DATABASE>?currentSchema=session10&sslmode=require
@@ -24,9 +24,9 @@ DB_USER=<USERNAME>
 DB_PASSWORD=<PASSWORD>
 ```
 
-Để người khác chạy SQL trên Render, dùng **một PostgreSQL riêng cho dữ liệu thực hành**, điền kết nối qua `SQL_GATEWAY_DB_URL`, `SQL_GATEWAY_DB_USER` và `SQL_GATEWAY_DB_PASSWORD`. Chạy `sql/setup.sql` ở database thực hành đó. Dùng tài khoản thực hành riêng, chỉ cấp quyền đọc và sửa dữ liệu mẫu trong schema `session10`. Các thao tác trong SQL Gateway tác động đến database thực hành. Điền mật khẩu trong Environment của Render.
+Trên Render, SQL Gateway nhận bốn dạng lệnh trong `sql/examples.sql`. Các lệnh này dùng bảng mẫu `session10."GatewayUser"`, được tạo và thêm John Smith tự động khi chạy lần đầu. Email List vẫn dùng bảng `session10."User"` do `sql/setup.sql` tạo. Khi chạy local, SQL Gateway giữ cách thực thi SQL của bài mẫu.
 
-Sau khi deploy, mở `/emailList` để thử đăng ký và `/sqlGateway` để chạy ví dụ trong `sql/examples.sql`.
+Sau khi deploy, mở `/emailList` để thử đăng ký và `/sqlGateway` để chạy ví dụ. Dữ liệu thực hành được chia sẻ giữa người truy cập SQL Gateway.
 
 ## Nguồn
 

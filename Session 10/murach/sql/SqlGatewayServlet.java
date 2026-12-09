@@ -24,31 +24,14 @@ public class SqlGatewayServlet extends HttpServlet {
             sqlStatement = sqlStatement.trim();
             try {
                 Class.forName("org.postgresql.Driver");
-                boolean onRender = "true".equals(System.getenv("RENDER"));
-                String dbURL = System.getenv(onRender ? "SQL_GATEWAY_DB_URL" : "DB_URL");
-                String username = System.getenv(onRender ? "SQL_GATEWAY_DB_USER" : "DB_USER");
-                String password = System.getenv(onRender ? "SQL_GATEWAY_DB_PASSWORD" : "DB_PASSWORD");
+                String dbURL = System.getenv("DB_URL");
+                String username = System.getenv("DB_USER");
+                String password = System.getenv("DB_PASSWORD");
                 if (dbURL == null || dbURL.isBlank() || username == null || username.isBlank() || password == null) {
-                    throw new SQLException(onRender
-                            ? "The SQL practice database is not configured."
-                            : "Set DB_URL, DB_USER and DB_PASSWORD before running this application.");
+                    throw new SQLException("Set DB_URL, DB_USER and DB_PASSWORD before running this application.");
                 }
-                if (onRender && username.equals(System.getenv("DB_USER"))) {
-                    throw new SQLException("The SQL practice database requires a separate account.");
-                }
-                try (Connection connection = DriverManager.getConnection(dbURL, username, password);
-                     Statement statement = connection.createStatement()) {
-                    statement.setQueryTimeout(15);
-                    if (statement.execute(sqlStatement)) {
-                        try (ResultSet resultSet = statement.getResultSet()) {
-                            sqlResult = SQLUtil.getHtmlTable(resultSet);
-                        }
-                    } else {
-                        int count = statement.getUpdateCount();
-                        sqlResult = "<p>The statement executed successfully.";
-                        if (count > 0) sqlResult += "<br>" + count + " row(s) affected.";
-                        sqlResult += "</p>";
-                    }
+                try (Connection connection = DriverManager.getConnection(dbURL, username, password)) {
+                    sqlResult = execute(connection, sqlStatement);
                 }
             } catch (ClassNotFoundException | SQLException e) {
                 sqlResult = "<p>Error executing the SQL statement:<br>"
@@ -58,5 +41,34 @@ public class SqlGatewayServlet extends HttpServlet {
         request.setAttribute("sqlStatement", sqlStatement);
         request.setAttribute("sqlResult", sqlResult);
         getServletContext().getRequestDispatcher("/index.jsp").forward(request, response);
+    }
+
+    private String execute(Connection connection, String sql) throws SQLException {
+        if ("true".equals(System.getenv("RENDER"))) {
+            try (PreparedStatement statement = PracticeSql.prepare(connection, sql)) {
+                PracticeSql.initialize(connection);
+                statement.setMaxRows(100);
+                statement.setQueryTimeout(15);
+                return displayResult(statement, statement.execute());
+            }
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(15);
+            return displayResult(statement, statement.execute(sql));
+        }
+    }
+
+    private String displayResult(Statement statement, boolean query) throws SQLException {
+        if (query) {
+            try (ResultSet resultSet = statement.getResultSet()) {
+                return SQLUtil.getHtmlTable(resultSet);
+            }
+        }
+        int count = statement.getUpdateCount();
+        String result = "<p>The statement executed successfully.";
+        if (count > 0) {
+            result += "<br>" + count + " row(s) affected.";
+        }
+        return result + "</p>";
     }
 }
