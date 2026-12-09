@@ -4,6 +4,7 @@ import java.io.*;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.sql.*;
+import murach.data.DemoUserTable;
 
 public class SqlGatewayServlet extends HttpServlet {
     @Override
@@ -44,9 +45,9 @@ public class SqlGatewayServlet extends HttpServlet {
     }
 
     private String execute(Connection connection, String sql) throws SQLException {
-        if ("true".equals(System.getenv("RENDER"))) {
+        if (DemoUserTable.isEnabled()) {
             try (PreparedStatement statement = PracticeSql.prepare(connection, sql)) {
-                PracticeSql.initialize(connection);
+                DemoUserTable.initialize(connection);
                 statement.setMaxRows(100);
                 statement.setQueryTimeout(15);
                 return displayResult(statement, statement.execute());

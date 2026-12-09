@@ -48,7 +48,7 @@ public class EmailListServlet extends HttpServlet {
                     || email.length() > 50 || firstName.length() > 50 || lastName.length() > 50) {
                 message = "Please enter all fields (maximum 50 characters each).";
                 url = "/email.jsp";
-            } else if (UserDB.emailExists(user.getEmail())) {
+            } else if (UserDB.insert(user) == 0) {
                 message = "This email address already exists.\n" +
                           "Please enter another email address.";
                 url = "/email.jsp";
@@ -56,7 +56,6 @@ public class EmailListServlet extends HttpServlet {
             else {
                 message = "";
                 url = "/thanks.jsp";
-                UserDB.insert(user);
             }
             request.setAttribute("user", user);
             request.setAttribute("message", message);

@@ -11,6 +11,7 @@
     <h1>Join our email list</h1>
     <p>To join our email list, enter your name and
        email address below.</p>
+    <p>Use sample names and emails. On the hosted demo, anyone can view, edit, or delete entries in SQL Gateway.</p>
     <p class="message"><i><c:out value="${message}" /></i></p>
     <form action="emailList" method="post">
         <input type="hidden" name="action" value="add">

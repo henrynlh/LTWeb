@@ -2,24 +2,26 @@ package murach.sql;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import murach.data.DemoUserTable;
+
 final class PracticeSql {
-    private static final String TABLE = "session10.\"GatewayUser\"";
+    private static final String TABLE = DemoUserTable.NAME;
     private static final String LITERAL = "'((?:[^']|'')*)'";
-    private static final Pattern SELECT = example("SELECT\\s+\\*\\s+FROM\\s+\"User\"");
+    private static final Pattern SELECT = example("SELECT\\s+\\*\\s+FROM\\s+\"User\""
+            + "(?:\\s+WHERE\\s+Email\\s*=\\s*" + LITERAL + ")?");
     private static final Pattern INSERT = example("INSERT\\s+INTO\\s+\"User\"\\s*"
             + "\\(\\s*Email\\s*,\\s*FirstName\\s*,\\s*LastName\\s*\\)\\s*VALUES\\s*"
             + "\\(\\s*" + LITERAL + "\\s*,\\s*" + LITERAL + "\\s*,\\s*" + LITERAL + "\\s*\\)");
-    private static final Pattern UPDATE = example("UPDATE\\s+\"User\"\\s+SET\\s+FirstName\\s*=\\s*"
-            + LITERAL + "\\s+WHERE\\s+Email\\s*=\\s*" + LITERAL);
+    private static final String EDITABLE_COLUMN = "(Email|FirstName|LastName)";
+    private static final Pattern UPDATE = example("UPDATE\\s+\"User\"\\s+SET\\s+"
+            + EDITABLE_COLUMN + "\\s*=\\s*" + LITERAL
+            + "(?:\\s*,\\s*" + EDITABLE_COLUMN + "\\s*=\\s*" + LITERAL + ")?"
+            + "\\s+WHERE\\s+Email\\s*=\\s*" + LITERAL);
     private static final Pattern DELETE = example("DELETE\\s+FROM\\s+\"User\"\\s+WHERE\\s+Email\\s*=\\s*" + LITERAL);
-
-    private static boolean initialized;
 
     private PracticeSql() {
     }
@@ -31,70 +33,50 @@ final class PracticeSql {
     // Use fixed SQL against the practice table. Browser input can only supply values.
     static PreparedStatement prepare(Connection connection, String sql) throws SQLException {
         if (sql.length() <= 1000) {
-            if (SELECT.matcher(sql).matches()) {
-                return connection.prepareStatement("SELECT * FROM " + TABLE + " ORDER BY UserID");
+            Matcher select = SELECT.matcher(sql);
+            if (select.matches()) {
+                if (select.group(1) != null) {
+                    return bind(connection, "SELECT * FROM " + TABLE + " WHERE Email = ?", select.group(1));
+                }
+                return connection.prepareStatement("SELECT * FROM " + TABLE + " ORDER BY UserID DESC");
             }
             Matcher insert = INSERT.matcher(sql);
             if (insert.matches()) {
-                return bind(connection, "INSERT INTO " + TABLE + " (Email, FirstName, LastName) VALUES (?, ?, ?)", insert);
+                return bind(connection, "INSERT INTO " + TABLE + " (Email, FirstName, LastName) VALUES (?, ?, ?)",
+                        insert.group(1), insert.group(2), insert.group(3));
             }
             Matcher update = UPDATE.matcher(sql);
             if (update.matches()) {
-                return bind(connection, "UPDATE " + TABLE + " SET FirstName = ? WHERE Email = ?", update);
+                String firstColumn = update.group(1);
+                String secondColumn = update.group(3);
+                String query = "UPDATE " + TABLE + " SET " + firstColumn + " = ?";
+                if (secondColumn == null) {
+                    return bind(connection, query + " WHERE Email = ?", update.group(2), update.group(5));
+                }
+                if (firstColumn.equalsIgnoreCase(secondColumn)) {
+                    throw new SQLException("Each column can only be updated once.");
+                }
+                return bind(connection, query + ", " + secondColumn + " = ? WHERE Email = ?",
+                        update.group(2), update.group(4), update.group(5));
             }
             Matcher delete = DELETE.matcher(sql);
             if (delete.matches()) {
-                return bind(connection, "DELETE FROM " + TABLE + " WHERE Email = ?", delete);
+                return bind(connection, "DELETE FROM " + TABLE + " WHERE Email = ?", delete.group(1));
             }
         }
         throw new SQLException("Use a SELECT, INSERT, UPDATE or DELETE example from sql/examples.sql.");
     }
 
-    private static PreparedStatement bind(Connection connection, String sql, Matcher values) throws SQLException {
+    private static PreparedStatement bind(Connection connection, String sql, String... values) throws SQLException {
         PreparedStatement statement = connection.prepareStatement(sql);
         try {
-            for (int index = 1; index <= values.groupCount(); index++) {
-                statement.setString(index, values.group(index).replace("''", "'"));
+            for (int index = 0; index < values.length; index++) {
+                statement.setString(index + 1, values[index].replace("''", "'"));
             }
             return statement;
         } catch (SQLException e) {
             statement.close();
             throw e;
-        }
-    }
-
-    static synchronized void initialize(Connection connection) throws SQLException {
-        if (initialized) {
-            return;
-        }
-        connection.setAutoCommit(false);
-        try (Statement statement = connection.createStatement()) {
-            statement.setQueryTimeout(15);
-            statement.execute("SELECT pg_advisory_xact_lock(hashtext('session10.GatewayUser'))");
-            if (!exists(statement, "SELECT to_regnamespace('session10') IS NOT NULL")) {
-                statement.executeUpdate("CREATE SCHEMA session10");
-            }
-            if (!exists(statement, "SELECT to_regclass('" + TABLE + "') IS NOT NULL")) {
-                statement.executeUpdate("CREATE TABLE " + TABLE + " ("
-                        + "UserID INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, "
-                        + "Email VARCHAR(50) NOT NULL UNIQUE, FirstName VARCHAR(50) NOT NULL, "
-                        + "LastName VARCHAR(50) NOT NULL)");
-                statement.executeUpdate("INSERT INTO " + TABLE + " (Email, FirstName, LastName) "
-                        + "VALUES ('jsmith@example.com', 'John', 'Smith')");
-            }
-            connection.commit();
-            initialized = true;
-        } catch (SQLException e) {
-            connection.rollback();
-            throw e;
-        } finally {
-            connection.setAutoCommit(true);
-        }
-    }
-
-    private static boolean exists(Statement statement, String sql) throws SQLException {
-        try (ResultSet rows = statement.executeQuery(sql)) {
-            return rows.next() && rows.getBoolean(1);
         }
     }
 }

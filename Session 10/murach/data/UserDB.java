@@ -5,6 +5,14 @@ import java.sql.*;
 import murach.business.User;
 
 public class UserDB {
+    private static final String TABLE = DemoUserTable.isEnabled() ? DemoUserTable.NAME : "\"User\"";
+
+    private static PreparedStatement prepare(Connection connection, String query) throws SQLException {
+        if (DemoUserTable.isEnabled()) {
+            DemoUserTable.initialize(connection);
+        }
+        return connection.prepareStatement(query);
+    }
 
     public static int insert(User user) {
         ConnectionPool pool = ConnectionPool.getInstance();
@@ -12,10 +20,10 @@ public class UserDB {
         PreparedStatement ps = null;
 
         String query
-                = "INSERT INTO \"User\" (Email, FirstName, LastName) "
-                + "VALUES (?, ?, ?)";
+                = "INSERT INTO " + TABLE + " (Email, FirstName, LastName) "
+                + "VALUES (?, ?, ?) ON CONFLICT (Email) DO NOTHING";
         try {
-            ps = connection.prepareStatement(query);
+            ps = prepare(connection, query);
             ps.setString(1, user.getEmail());
             ps.setString(2, user.getFirstName());
             ps.setString(3, user.getLastName());
@@ -33,12 +41,12 @@ public class UserDB {
         Connection connection = pool.getConnection();
         PreparedStatement ps = null;
 
-        String query = "UPDATE \"User\" SET "
+        String query = "UPDATE " + TABLE + " SET "
                 + "FirstName = ?, "
                 + "LastName = ? "
                 + "WHERE Email = ?";
         try {
-            ps = connection.prepareStatement(query);
+            ps = prepare(connection, query);
             ps.setString(1, user.getFirstName());
             ps.setString(2, user.getLastName());
             ps.setString(3, user.getEmail());
@@ -57,10 +65,10 @@ public class UserDB {
         Connection connection = pool.getConnection();
         PreparedStatement ps = null;
 
-        String query = "DELETE FROM \"User\" "
+        String query = "DELETE FROM " + TABLE + " "
                 + "WHERE Email = ?";
         try {
-            ps = connection.prepareStatement(query);
+            ps = prepare(connection, query);
             ps.setString(1, user.getEmail());
 
             return ps.executeUpdate();
@@ -78,10 +86,10 @@ public class UserDB {
         PreparedStatement ps = null;
         ResultSet rs = null;
 
-        String query = "SELECT Email FROM \"User\" "
+        String query = "SELECT Email FROM " + TABLE + " "
                 + "WHERE Email = ?";
         try {
-            ps = connection.prepareStatement(query);
+            ps = prepare(connection, query);
             ps.setString(1, email);
             rs = ps.executeQuery();
             return rs.next();
@@ -100,10 +108,10 @@ public class UserDB {
         PreparedStatement ps = null;
         ResultSet rs = null;
 
-        String query = "SELECT * FROM \"User\" "
+        String query = "SELECT * FROM " + TABLE + " "
                 + "WHERE Email = ?";
         try {
-            ps = connection.prepareStatement(query);
+            ps = prepare(connection, query);
             ps.setString(1, email);
             rs = ps.executeQuery();
             User user = null;
